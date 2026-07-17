@@ -6,7 +6,7 @@
  *     On the web this is AudioContext.currentTime (sample-accurate, immune to
  *     main-thread jank). In a JUCE port it becomes the audio device clock.
  *   • SONG time — seconds on the lesson timeline, affected by play/pause/seek
- *     and playback rate (slow-down practice, 0.5×..2×).
+ *     and playback rate (slow-down practice, 0.1×..2×).
  *
  * requestAnimationFrame NEVER drives time — it only reads it for rendering.
  * Pure TS: the host time is injected as a function, so this file has zero
@@ -71,7 +71,7 @@ export class TransportClock {
   /** Change playback rate without a time jump (re-anchors at 'now'). */
   setRate(rate: number) {
     const t = this.now();
-    this._rate = Math.min(2, Math.max(0.25, rate));
+    this._rate = Math.min(2, Math.max(0.1, rate));
     this.anchorSong = t;
     this.anchorHost = this.hostNow();
   }
