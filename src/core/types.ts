@@ -137,6 +137,12 @@ export interface Settings {
   latencyOffsetMs: number;
   keyboardFallback: boolean;
   showNoteLabels: boolean;
+  /**
+   * Per-pad color overrides, `{ padId: '#rrggbb' }`. Any padId not listed
+   * falls back to the baked-in default in `VISUAL_PADS`. Persisted alongside
+   * the rest of Settings via the existing localStorage path.
+   */
+  padColors: Record<string, string>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -150,6 +156,7 @@ export const DEFAULT_SETTINGS: Settings = {
   latencyOffsetMs: 0,
   keyboardFallback: true,
   showNoteLabels: true,
+  padColors: {},
 };
 
 /** Per-lesson progress persisted locally. */

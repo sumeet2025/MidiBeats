@@ -186,6 +186,7 @@ export default function PlayView() {
           scrollSpeed={settings.scrollSpeed}
           showLabels={settings.showNoteLabels}
           keyboardHints={settings.keyboardFallback}
+          padColors={settings.padColors}
         />
 
         {/* Ready / paused overlay */}
