@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+/*
+ * DrumLearning design tokens.
+ * Dark, low-glare palette so long practice sessions don't tire the eyes.
+ * Display font: Space Grotesk (loaded in index.html). Body: Inter.
+ */
+@theme {
+  --color-bg: #0b0e14;
+  --color-panel: #131824;
+  --color-panel-2: #161b26;
+  --color-line: #232a3a;
+  --color-ink: #e7ecf5;
+  --color-ink-dim: #97a3b8;
+  --color-accent: #4cc2ff;
+  --color-accent-2: #8b5cf6;
+  --color-good: #34d399;
+  --color-warn: #fbbf24;
+  --color-bad: #f87171;
+
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* subtle scrollbars that match the theme */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2a3245 transparent;
+}
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: #2a3245; border-radius: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+/* judgment popup animation */
+@keyframes dl-pop {
+  0%   { transform: translate(-50%, 0) scale(0.6); opacity: 0; }
+  15%  { transform: translate(-50%, -8px) scale(1.08); opacity: 1; }
+  70%  { transform: translate(-50%, -18px) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -34px) scale(0.96); opacity: 0; }
+}
+.dl-pop { animation: dl-pop 700ms cubic-bezier(.2,.8,.3,1) forwards; }
+
+@keyframes dl-fade-up {
+  from { transform: translateY(10px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+.dl-fade-up { animation: dl-fade-up 320ms cubic-bezier(.2,.8,.3,1) both; }
+
+/* range inputs */
+input[type="range"] {
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: #232a3a;
+  outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px; height: 16px; border-radius: 999px;
+  background: var(--color-accent);
+  border: 2px solid #0b0e14;
+  cursor: pointer;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 14px; height: 14px; border-radius: 999px;
+  background: var(--color-accent);
+  border: 2px solid #0b0e14;
+  cursor: pointer;
+}

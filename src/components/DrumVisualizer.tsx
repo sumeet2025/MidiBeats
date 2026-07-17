@@ -1,0 +1,440 @@
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * components/DrumVisualizer.tsx — PixiJS (WebGL) note highway + drum kit pads.
+ *
+ * RENDERING MODEL
+ *  • One Pixi Application, one ticker. Every frame we read the session clock
+ *    (audio-time authority) and *derive* note positions from
+ *    (event.time − now) × pixelsPerSecond. Nothing is animated by
+ *    accumulating deltas, so a dropped frame can never cause drift.
+ *  • Note sprites are pooled in a Map keyed by event index; only events inside
+ *    the visible time window get a live sprite. 200+ notes on screen stay at
+ *    60 fps because each is a single cached Graphics.
+ *  • Hit FX: notes explode into pooled particles; misses fade with a red X.
+ *  • The pad row is part of the canvas: pads flash on every physical hit
+ *    (subscribed to midiService), are clickable/tappable (fires the same hit
+ *    pipeline), and pulse while MIDI Learn is armed.
+ *
+ * Two layouts, user-toggleable:
+ *  • 'vertical'   — lanes side by side, notes FALL toward a hit line (Melodics)
+ *  • 'horizontal' — lanes stacked, notes scroll LEFT toward the hit line
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+import { useEffect, useRef } from 'react';
+import { Application, Container, Graphics, Text, TextStyle } from 'pixi.js';
+import type { LessonSession } from '../core/LessonSession';
+import { KEYBOARD_TO_PAD, VISUAL_PADS } from '../core/gmDrumMap';
+import type { LayoutMode, ResolvedEvent } from '../core/types';
+import { midiService } from '../services/MidiService';
+
+interface Props {
+  sessionRef: React.MutableRefObject<LessonSession | null>;
+  sessionVersion: number;
+  layout: LayoutMode;
+  scrollSpeed: number; // multiplier
+  showLabels: boolean;
+  keyboardHints: boolean;
+}
+
+const BG = 0x0b0e14;
+const LANE_A = 0x11151f;
+const LANE_B = 0x0d1119;
+const HIT_COLOR = 0xe8f6ff;
+
+const hexNum = (hex: string) => parseInt(hex.slice(1), 16);
+
+interface Particle {
+  g: Graphics;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+}
+
+export default function DrumVisualizer({
+  sessionRef,
+  sessionVersion,
+  layout,
+  scrollSpeed,
+  showLabels,
+  keyboardHints,
+}: Props) {
+  const hostRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+
+    let destroyed = false;
+    const app = new Application();
+    const flashes = new Map<string, number>(); // padId → flash intensity 0..1
+    const unsubHit = midiService.onHit((hit) => {
+      if (hit.padId) flashes.set(hit.padId, 1);
+    });
+
+    // Reverse keyboard map for pad hints (padId → key label)
+    const keyForPad: Record<string, string> = {};
+    for (const [code, pad] of Object.entries(KEYBOARD_TO_PAD)) {
+      keyForPad[pad] = code.replace('Key', '').replace('Space', '␣');
+    }
+
+    (async () => {
+      await app.init({
+        background: BG,
+        resizeTo: host,
+        antialias: true,
+        resolution: Math.min(2, window.devicePixelRatio || 1),
+        autoDensity: true,
+      });
+      if (destroyed) {
+        app.destroy(true);
+        return;
+      }
+      host.appendChild(app.canvas);
+
+      // Layers, back → front
+      const laneLayer = new Container();
+      const gridLayer = new Container();
+      const loopLayer = new Graphics();
+      const noteLayer = new Container();
+      const hitLayer = new Graphics();
+      const fxLayer = new Container();
+      const padLayer = new Container();
+      app.stage.addChild(laneLayer, gridLayer, loopLayer, noteLayer, hitLayer, fxLayer, padLayer);
+
+      const lanes = VISUAL_PADS; // ordered
+      const laneIndex = new Map(lanes.map((p, i) => [p.id, i]));
+
+      // ── Static-ish geometry (rebuilt on resize) ────────────────────────────
+      const laneBgs: Graphics[] = [];
+      const laneLabels: Text[] = [];
+      const pads: { g: Graphics; ring: Graphics; label: Text; hint: Text; padId: string }[] = [];
+      const gridG = new Graphics();
+      gridLayer.addChild(gridG);
+
+      const labelStyle = new TextStyle({
+        fontFamily: 'Space Grotesk, Inter, sans-serif',
+        fontSize: 12,
+        fontWeight: '700',
+        fill: 0xcfd8e3,
+        letterSpacing: 1,
+      });
+      const hintStyle = new TextStyle({
+        fontFamily: 'Inter, sans-serif',
+        fontSize: 10,
+        fill: 0x5c6a7d,
+      });
+
+      for (const pad of lanes) {
+        const bg = new Graphics();
+        laneLayer.addChild(bg);
+        laneBgs.push(bg);
+
+        const lbl = new Text({ text: pad.shortLabel, style: labelStyle });
+        lbl.anchor.set(0.5);
+        laneLayer.addChild(lbl);
+        laneLabels.push(lbl);
+
+        const g = new Graphics();
+        const ring = new Graphics();
+        const label = new Text({ text: pad.label, style: labelStyle });
+        label.anchor.set(0.5);
+        const hint = new Text({ text: keyForPad[pad.id] ?? '', style: hintStyle });
+        hint.anchor.set(0.5);
+        g.eventMode = 'static';
+        g.cursor = 'pointer';
+        g.on('pointerdown', () => {
+          if (midiService.learnTargetPadId) {
+            // Clicking a pad while Learn is armed re-targets learning to it.
+            midiService.startLearn(pad.id);
+          } else {
+            midiService.triggerPad(pad.id, 0.85);
+          }
+        });
+        padLayer.addChild(ring, g, label, hint);
+        pads.push({ g, ring, label, hint, padId: pad.id });
+      }
+
+      // ── Note sprite pool ───────────────────────────────────────────────────
+      const noteSprites = new Map<number, { g: Graphics; state: string }>();
+      const freeNotes: Graphics[] = [];
+      const exploded = new Set<number>();
+      const particles: Particle[] = [];
+      const freeParticles: Graphics[] = [];
+
+      const acquireNote = () => {
+        const g = freeNotes.pop() ?? new Graphics();
+        noteLayer.addChild(g);
+        g.visible = true;
+        return g;
+      };
+      const releaseNote = (idx: number) => {
+        const s = noteSprites.get(idx);
+        if (!s) return;
+        noteSprites.delete(idx);
+        s.g.visible = false;
+        noteLayer.removeChild(s.g);
+        freeNotes.push(s.g);
+      };
+
+      const spawnExplosion = (x: number, y: number, color: number, big: boolean) => {
+        const n = big ? 14 : 8;
+        for (let i = 0; i < n; i++) {
+          const g = freeParticles.pop() ?? new Graphics();
+          g.clear();
+          const r = 1.5 + Math.random() * 3;
+          g.circle(0, 0, r).fill(Math.random() < 0.3 ? 0xffffff : color);
+          g.position.set(x, y);
+          g.alpha = 1;
+          fxLayer.addChild(g);
+          const a = Math.random() * Math.PI * 2;
+          const sp = (big ? 3.5 : 2.2) * (0.5 + Math.random());
+          particles.push({ g, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, maxLife: 26 + Math.random() * 14 });
+        }
+      };
+
+      // ── Per-frame render ───────────────────────────────────────────────────
+      let lastW = -1;
+      let lastH = -1;
+      const PPS_BASE = 260;
+
+      const render = () => {
+        const session = sessionRef.current;
+        const w = app.screen.width;
+        const h = app.screen.height;
+        const vertical = layout === 'vertical';
+        const pps = PPS_BASE * scrollSpeed;
+
+        // geometry
+        const padSize = vertical ? Math.min(84, (w / lanes.length) * 0.82) : 64;
+        const hitPos = vertical ? h - padSize - 34 : 150;
+        const laneSpan = vertical ? w / lanes.length : (h - 20) / lanes.length;
+
+        if (w !== lastW || h !== lastH) {
+          lastW = w;
+          lastH = h;
+          laneBgs.forEach((bg, i) => {
+            bg.clear();
+            if (vertical) {
+              bg.rect(i * laneSpan, 0, laneSpan, h).fill(i % 2 ? LANE_A : LANE_B);
+              bg.rect(i * laneSpan, 0, 1, h).fill(0x1c2330);
+            } else {
+              bg.rect(0, 10 + i * laneSpan, w, laneSpan).fill(i % 2 ? LANE_A : LANE_B);
+              bg.rect(0, 10 + i * laneSpan, w, 1).fill(0x1c2330);
+            }
+          });
+          laneLabels.forEach((lbl, i) => {
+            lbl.visible = showLabels && !vertical;
+            lbl.position.set(40, 10 + i * laneSpan + laneSpan / 2 - 18);
+          });
+        }
+
+        const now = session ? session.getTime() : 0;
+
+        // lane time window
+        const aheadSec = (vertical ? hitPos : w - hitPos) / pps + 0.2;
+        const behindSec = (vertical ? h - hitPos : hitPos) / pps + 0.4;
+
+        // position helper: signed distance from hit line in px
+        const laneCenter = (li: number) => (vertical ? li * laneSpan + laneSpan / 2 : 10 + li * laneSpan + laneSpan / 2);
+
+        // ── loop region shading ──
+        loopLayer.clear();
+        if (session?.loop) {
+          const { start, end } = session.loop;
+          const d1 = (start - now) * pps;
+          const d2 = (end - now) * pps;
+          if (vertical) {
+            const y1 = hitPos - d2;
+            const y2 = hitPos - d1;
+            loopLayer.rect(0, Math.max(0, y1), w, Math.min(h, y2) - Math.max(0, y1)).fill({ color: 0x35d0e8, alpha: 0.05 });
+          } else {
+            const x1 = hitPos + d1;
+            const x2 = hitPos + d2;
+            loopLayer.rect(Math.max(0, x1), 0, Math.min(w, x2) - Math.max(0, x1), h).fill({ color: 0x35d0e8, alpha: 0.05 });
+          }
+        }
+
+        // ── beat / bar grid ──
+        gridG.clear();
+        if (session && session.lesson) {
+          const beat = session.beatDuration;
+          const bpb = session.beatsPerBar;
+          const firstBeat = Math.floor((now - behindSec) / beat);
+          const lastBeat = Math.ceil((now + aheadSec) / beat);
+          for (let b = Math.max(0, firstBeat); b <= lastBeat; b++) {
+            const t = b * beat;
+            if (t > session.duration) break;
+            const dist = (t - now) * pps;
+            const isBar = b % bpb === 0;
+            const alpha = isBar ? 0.16 : 0.06;
+            if (vertical) {
+              const y = hitPos - dist;
+              if (y > -2 && y < h) gridG.rect(0, y, w, isBar ? 2 : 1).fill({ color: 0x8aa0b8, alpha });
+            } else {
+              const x = hitPos + dist;
+              if (x > -2 && x < w) gridG.rect(x, 0, isBar ? 2 : 1, h).fill({ color: 0x8aa0b8, alpha });
+            }
+          }
+        }
+
+        // ── notes ──
+        const events: ResolvedEvent[] = session?.scoring?.events ?? [];
+        // find visible range via binary search (events sorted by time)
+        let lo = 0;
+        let hi = events.length;
+        const minT = now - behindSec;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (events[mid].time < minT) lo = mid + 1;
+          else hi = mid;
+        }
+        const maxT = now + aheadSec;
+        const seen = new Set<number>();
+
+        for (let i = lo; i < events.length; i++) {
+          const e = events[i];
+          if (e.time > maxT) break;
+          const li = laneIndex.get(e.padId);
+          if (li === undefined) continue;
+          seen.add(e.idx);
+
+          let sprite = noteSprites.get(e.idx);
+          const stateKey = e.state;
+          if (!sprite || sprite.state !== stateKey) {
+            if (!sprite) {
+              sprite = { g: acquireNote(), state: '' };
+              noteSprites.set(e.idx, sprite);
+            }
+            sprite.state = stateKey;
+            const pad = VISUAL_PADS[li];
+            const color = hexNum(pad.color);
+            const g = sprite.g;
+            g.clear();
+            g.alpha = 1;
+            const size = 0.55 + e.velocity * 0.45; // velocity → size & opacity
+            if (e.state === 'pending') {
+              if (vertical) {
+                const nw = laneSpan * 0.62 * size;
+                const nh = 13 + e.velocity * 9;
+                g.roundRect(-nw / 2, -nh / 2, nw, nh, nh / 2).fill({ color, alpha: 0.35 + e.velocity * 0.5 });
+                g.roundRect(-nw / 2, -nh / 2, nw, nh, nh / 2).stroke({ width: 1.5, color, alpha: 0.9 });
+              } else {
+                const nh = laneSpan * 0.55 * size;
+                const nw = 13 + e.velocity * 9;
+                g.roundRect(-nw / 2, -nh / 2, nw, nh, nw / 2).fill({ color, alpha: 0.35 + e.velocity * 0.5 });
+                g.roundRect(-nw / 2, -nh / 2, nw, nh, nw / 2).stroke({ width: 1.5, color, alpha: 0.9 });
+              }
+            } else if (e.state === 'missed') {
+              const r = 9;
+              g.moveTo(-r, -r).lineTo(r, r).moveTo(r, -r).lineTo(-r, r).stroke({ width: 3, color: 0xff4455, alpha: 0.9 });
+            } else {
+              // hit → explode once, then the sprite stays hidden
+              g.clear();
+            }
+          }
+
+          if (e.state === 'hit' && !exploded.has(e.idx)) {
+            exploded.add(e.idx);
+            const pad = VISUAL_PADS[li];
+            const x = vertical ? laneCenter(li) : hitPos;
+            const y = vertical ? hitPos : laneCenter(li);
+            spawnExplosion(x, y, hexNum(pad.color), e.judgment === 'PERFECT');
+          }
+
+          const dist = (e.time - now) * pps;
+          if (vertical) sprite.g.position.set(laneCenter(li), hitPos - dist);
+          else sprite.g.position.set(hitPos + dist, laneCenter(li));
+          if (e.state === 'missed') sprite.g.alpha = Math.max(0, 1 - (now - e.time) / 0.8);
+          if (e.state === 'hit') sprite.g.visible = false;
+        }
+
+        // recycle sprites that scrolled out of the window
+        for (const idx of [...noteSprites.keys()]) {
+          if (!seen.has(idx)) {
+            releaseNote(idx);
+            exploded.delete(idx);
+          }
+        }
+
+        // ── hit line (the signature glow) ──
+        hitLayer.clear();
+        const beatDur = session?.beatDuration || 0.5;
+        const beatPhase = ((now % beatDur) + beatDur) % beatDur; // safe for negative count-in time
+        const pulse = 0.55 + 0.45 * Math.max(0, Math.sin((beatPhase / beatDur) * Math.PI));
+        if (vertical) {
+          hitLayer.rect(0, hitPos - 14, w, 28).fill({ color: HIT_COLOR, alpha: 0.035 });
+          hitLayer.rect(0, hitPos - 1.5, w, 3).fill({ color: HIT_COLOR, alpha: 0.28 + 0.2 * pulse });
+        } else {
+          hitLayer.rect(hitPos - 14, 0, 28, h).fill({ color: HIT_COLOR, alpha: 0.035 });
+          hitLayer.rect(hitPos - 1.5, 0, 3, h).fill({ color: HIT_COLOR, alpha: 0.28 + 0.2 * pulse });
+        }
+
+        // ── particles ──
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life++;
+          p.g.x += p.vx;
+          p.g.y += p.vy;
+          p.vy += 0.06;
+          p.vx *= 0.97;
+          p.g.alpha = 1 - p.life / p.maxLife;
+          if (p.life >= p.maxLife) {
+            fxLayer.removeChild(p.g);
+            freeParticles.push(p.g);
+            particles.splice(i, 1);
+          }
+        }
+
+        // ── pads ──
+        pads.forEach((pad, i) => {
+          const li = laneIndex.get(pad.padId)!;
+          const flash = flashes.get(pad.padId) ?? 0;
+          if (flash > 0) flashes.set(pad.padId, Math.max(0, flash - 0.07));
+          const learning = midiService.learnTargetPadId === pad.padId;
+          const learnPulse = learning ? 0.5 + 0.5 * Math.sin(performance.now() / 180) : 0;
+          const color = hexNum(VISUAL_PADS[li].color);
+
+          const cx = vertical ? laneCenter(li) : hitPos - padSize / 2 - 26;
+          const cy = vertical ? h - padSize / 2 - 14 : laneCenter(li);
+          const half = padSize / 2;
+
+          pad.g.clear();
+          pad.g
+            .roundRect(cx - half, cy - half, padSize, padSize, 14)
+            .fill({ color: 0x161b26 })
+            .stroke({ width: 2, color, alpha: 0.55 + flash * 0.45 + learnPulse * 0.4 });
+          if (flash > 0) {
+            pad.g.roundRect(cx - half, cy - half, padSize, padSize, 14).fill({ color, alpha: flash * 0.45 });
+          }
+          pad.ring.clear();
+          if (learning) {
+            pad.ring
+              .roundRect(cx - half - 5, cy - half - 5, padSize + 10, padSize + 10, 18)
+              .stroke({ width: 2, color: 0xffffff, alpha: 0.3 + learnPulse * 0.6 });
+          }
+          pad.label.visible = showLabels;
+          pad.label.position.set(cx, cy - 6);
+          pad.hint.visible = keyboardHints;
+          pad.hint.text = keyForPad[pad.padId] ?? '';
+          pad.hint.position.set(cx, cy + 14);
+        });
+      };
+
+      app.ticker.add(render);
+    })();
+
+    return () => {
+      destroyed = true;
+      unsubHit();
+      try {
+        app.destroy(true, { children: true });
+      } catch {
+        /* app may not have finished init */
+      }
+    };
+    // Rebuild the whole scene on layout/lesson/speed changes — these are rare.
+  }, [layout, scrollSpeed, showLabels, keyboardHints, sessionVersion, sessionRef]);
+
+  return <div ref={hostRef} className="absolute inset-0" />;
+}
