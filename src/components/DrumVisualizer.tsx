@@ -23,7 +23,7 @@
 import { useEffect, useRef } from 'react';
 import { Application, Container, Graphics, Text, TextStyle } from 'pixi.js';
 import type { LessonSession } from '../core/LessonSession';
-import { KEYBOARD_TO_PAD, VISUAL_PADS } from '../core/gmDrumMap';
+import { getEffectivePads, KEYBOARD_TO_PAD } from '../core/gmDrumMap';
 import type { LayoutMode, ResolvedEvent } from '../core/types';
 import { midiService } from '../services/MidiService';
 
@@ -34,6 +34,8 @@ interface Props {
   scrollSpeed: number; // multiplier
   showLabels: boolean;
   keyboardHints: boolean;
+  /** Per-pad color overrides from Settings. Scene rebuilds when this ref changes. */
+  padColors: Record<string, string>;
 }
 
 const BG = 0x0b0e14;
@@ -58,12 +60,18 @@ export default function DrumVisualizer({
   scrollSpeed,
   showLabels,
   keyboardHints,
+  padColors,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+
+    // Snapshot the effective pad list for the lifetime of this Pixi Application.
+    // The effect deps below include padColors, so any change tears this down
+    // and rebuilds with the fresh colors — same cadence as a layout switch.
+    const VISUAL_PADS = getEffectivePads(padColors);
 
     let destroyed = false;
     const app = new Application();
@@ -433,8 +441,8 @@ export default function DrumVisualizer({
         /* app may not have finished init */
       }
     };
-    // Rebuild the whole scene on layout/lesson/speed changes — these are rare.
-  }, [layout, scrollSpeed, showLabels, keyboardHints, sessionVersion, sessionRef]);
+    // Rebuild the whole scene on layout/lesson/speed/color changes — these are rare.
+  }, [layout, scrollSpeed, showLabels, keyboardHints, sessionVersion, sessionRef, padColors]);
 
   return <div ref={hostRef} className="absolute inset-0" />;
 }

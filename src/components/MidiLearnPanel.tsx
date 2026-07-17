@@ -6,9 +6,10 @@
  * while learning the snare twice and both notes map to it).
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { VISUAL_PADS } from '../core/gmDrumMap';
+import { getEffectivePadColor, VISUAL_PADS } from '../core/gmDrumMap';
 import { midiService, type PadHit } from '../services/MidiService';
 import { useAppStore } from '../store/useAppStore';
+import KitMap from './KitMap';
 import { Button, Drawer, SectionTitle, Select } from './ui';
 
 /** Re-render on any midiService change and expose a live snapshot. */
@@ -19,6 +20,7 @@ function useMidi() {
 }
 
 function LastHitMonitor() {
+  const padColors = useAppStore((s) => s.settings.padColors);
   const [hit, setHit] = useState<PadHit | null>(null);
   useEffect(() => midiService.onHit(setHit), []);
   if (!hit) {
@@ -29,14 +31,15 @@ function LastHitMonitor() {
     );
   }
   const pad = VISUAL_PADS.find((p) => p.id === hit.padId);
+  const color = pad ? getEffectivePadColor(pad.id, padColors) : null;
   return (
     <div className="flex items-center gap-3 font-mono text-xs">
       <span className="rounded bg-panel-2 px-2 py-1">note {hit.midiNote}</span>
       <span className="rounded bg-panel-2 px-2 py-1">vel {(hit.velocity * 127).toFixed(0)}</span>
       <span className="rounded bg-panel-2 px-2 py-1">ch {hit.channel + 1}</span>
       <span>→</span>
-      {pad ? (
-        <span className="rounded px-2 py-1 font-semibold" style={{ background: `${pad.color}22`, color: pad.color }}>
+      {pad && color ? (
+        <span className="rounded px-2 py-1 font-semibold" style={{ background: `${color}22`, color }}>
           {pad.label}
         </span>
       ) : (
@@ -49,12 +52,22 @@ function LastHitMonitor() {
 export default function MidiLearnPanel() {
   const open = useAppStore((s) => s.midiPanelOpen);
   const openMidiPanel = useAppStore((s) => s.openMidiPanel);
+  const padColors = useAppStore((s) => s.settings.padColors);
+  const updateSettings = useAppStore((s) => s.updateSettings);
   const midi = useMidi();
   const fileInput = useRef<HTMLInputElement>(null);
   const [importError, setImportError] = useState<string | null>(null);
 
   const inputs = midi.listInputs();
   const learning = midi.learnTargetPadId;
+
+  const setPadColor = (padId: string, color: string) => {
+    updateSettings({ padColors: { ...padColors, [padId]: color } });
+  };
+  const resetPadColors = () => {
+    updateSettings({ padColors: {} });
+  };
+  const hasColorOverrides = Object.keys(padColors).length > 0;
 
   // Leaving the panel cancels a pending learn.
   useEffect(() => {
@@ -120,6 +133,14 @@ export default function MidiLearnPanel() {
         <LastHitMonitor />
       </div>
 
+      {/* ── Kit map ── */}
+      <SectionTitle>Kit map</SectionTitle>
+      <p className="mb-3 text-xs leading-relaxed text-ink-dim">
+        Hit any pad on your kit — the matching piece lights up and its name shows below. Useful for figuring out
+        which physical pad corresponds to which part before you commit to a mapping.
+      </p>
+      <KitMap padColors={padColors} />
+
       {/* ── Profiles ── */}
       <SectionTitle>Mapping profile</SectionTitle>
       <div className="flex flex-wrap items-center gap-2">
@@ -170,7 +191,15 @@ export default function MidiLearnPanel() {
       <p className="mb-3 text-xs leading-relaxed text-ink-dim">
         Tap <span className="text-ink">Learn</span> on a pad below, then strike the matching pad on your kit.
         Learn the same pad twice to bind extra notes (rim shots, alternate zones) — many-to-one is fully supported.
+        <br />
+        Click the colored dot next to any pad to recolor it — colors apply everywhere (lanes, notes, results).
       </p>
+
+      {hasColorOverrides && (
+        <div className="mb-3 flex items-center justify-end">
+          <Button variant="ghost" onClick={resetPadColors}>Reset colors to defaults</Button>
+        </div>
+      )}
 
       {learning && (
         <div className="mb-3 flex items-center justify-between rounded-lg border border-accent bg-[#4cc2ff0f] px-3 py-2 text-sm">
@@ -185,6 +214,7 @@ export default function MidiLearnPanel() {
         {VISUAL_PADS.map((pad) => {
           const notes = midi.notesForPad(pad.id);
           const isLearning = learning === pad.id;
+          const effective = getEffectivePadColor(pad.id, padColors);
           return (
             <div
               key={pad.id}
@@ -192,7 +222,20 @@ export default function MidiLearnPanel() {
                 isLearning ? 'border-accent' : 'border-line'
               }`}
             >
-              <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: pad.color }} />
+              <label
+                className="relative h-4 w-4 shrink-0 cursor-pointer rounded-full ring-1 ring-inset ring-black/30"
+                style={{ background: effective }}
+                title={`Change ${pad.label} color`}
+                aria-label={`Change ${pad.label} color`}
+              >
+                {/* Native color picker sits invisibly on top of the swatch. */}
+                <input
+                  type="color"
+                  value={effective}
+                  onChange={(e) => setPadColor(pad.id, e.target.value)}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                />
+              </label>
               <span className="w-24 shrink-0 text-sm font-medium">{pad.label}</span>
               <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
                 {notes.length === 0 && <span className="text-xs text-ink-dim">no notes mapped</span>}

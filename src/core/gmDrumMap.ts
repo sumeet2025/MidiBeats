@@ -22,6 +22,29 @@ export const PAD_BY_ID: Record<string, VisualPad> = Object.fromEntries(
 );
 
 /**
+ * Resolve the color for a pad, honoring user overrides.
+ * `overrides` is expected to come from `settings.padColors` and is optional so
+ * this stays safe to call from places that don't have Settings in scope.
+ */
+export function getEffectivePadColor(
+  padId: string,
+  overrides?: Record<string, string>,
+): string {
+  const override = overrides?.[padId];
+  if (override && /^#[0-9a-fA-F]{6}$/.test(override)) return override;
+  return PAD_BY_ID[padId]?.color ?? '#888888';
+}
+
+/**
+ * Return VISUAL_PADS with any user color overrides applied. Callers get a
+ * fresh array — safe to iterate without worrying about mutating the constant.
+ */
+export function getEffectivePads(overrides?: Record<string, string>): VisualPad[] {
+  if (!overrides || Object.keys(overrides).length === 0) return VISUAL_PADS.slice();
+  return VISUAL_PADS.map((p) => ({ ...p, color: getEffectivePadColor(p.id, overrides) }));
+}
+
+/**
  * General MIDI percussion (channel 10) defaults — many-to-one on purpose:
  * e.g. both 38 (Acoustic Snare) and 40 (Electric Snare) land on the Snare pad,
  * so most e-kits work out of the box before any MIDI Learn.

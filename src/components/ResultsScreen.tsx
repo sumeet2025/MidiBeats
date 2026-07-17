@@ -8,7 +8,7 @@
  *  • Replay · "Practice weak section" (auto-loops the worst 8 s window)
  */
 import { useMemo } from 'react';
-import { PAD_BY_ID } from '../core/gmDrumMap';
+import { getEffectivePadColor, PAD_BY_ID } from '../core/gmDrumMap';
 import type { Judgment } from '../core/types';
 import { useAppStore } from '../store/useAppStore';
 import { Button, Card } from './ui';
@@ -47,6 +47,7 @@ export default function ResultsScreen() {
   const startLesson = useAppStore((s) => s.startLesson);
   const setView = useAppStore((s) => s.setView);
   const setPendingLoop = useAppStore((s) => s.setPendingLoop);
+  const padColors = useAppStore((s) => s.settings.padColors);
 
   const lesson = useMemo(
     () => getLesson(lastResults?.lessonId ?? null),
@@ -140,7 +141,7 @@ export default function ResultsScreen() {
                         : `${Math.abs(p.meanDeltaMs).toFixed(0)} ms ${p.meanDeltaMs > 0 ? 'late' : 'early'} on average`;
                   return (
                     <li key={p.padId} className="flex items-center gap-3 text-sm">
-                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: pad?.color ?? '#888' }} />
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: getEffectivePadColor(p.padId, padColors) }} />
                       <span className="w-20 shrink-0">{pad?.label ?? p.padId}</span>
                       {/* early/late meter: center = on time */}
                       <div className="relative h-1.5 flex-1 rounded-full bg-panel-2">
