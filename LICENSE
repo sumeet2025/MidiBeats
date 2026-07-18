@@ -1,21 +1,61 @@
-MIT License
+# MidiBeats License Agreement
 
-Copyright (c) 2026 Sumeet
+Copyright (c) 2026 Sumeet2025. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+MidiBeats is commercial software. It is **not** open source. Viewing the source
+code (where publicly visible) does not grant any right to use, copy, modify,
+or redistribute it. Use of MidiBeats requires one of the paid licenses below.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+## License Tiers
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+### 1. Perpetual License — $20 (one-time)
+
+Grants you, the individual purchaser, a perpetual, non-exclusive,
+non-transferable license to:
+
+- Use the version of MidiBeats current at the time of purchase, forever,
+  on devices you personally own, for personal use.
+- Receive bug-fix patches for that version at the author's discretion.
+
+This tier does **not** include future feature updates or new major versions.
+
+### 2. Lifetime License — $200 (one-time)
+
+Everything in the Perpetual License, plus:
+
+- All future updates and new versions of MidiBeats (if any), for as long as
+  the project exists, at no additional cost.
+- Priority consideration for feature requests.
+
+## What you may NOT do (either tier)
+
+- Redistribute, resell, sublicense, rent, or host MidiBeats for others.
+- Remove or alter copyright notices, license checks, or attribution.
+- Use MidiBeats to build a competing product.
+
+## Free trial / evaluation
+
+You may evaluate MidiBeats for up to 14 days before purchasing a license.
+
+## Donations
+
+Donations are welcome and appreciated but do not constitute a license
+purchase and do not grant any rights beyond those above.
+
+## No warranty
+
+MIDIBEATS IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE
+USE OF THE SOFTWARE.
+
+## Contact
+
+Feature requests, support, and licensing questions — reach me on Nostr:
+
+Public Key: `npub19dfd7w8zxfdfywqmqxpt92wq6tx4p0mvfqv6yuyg0cv9d7duj4uskuccks`
+nJump link: https://njump.me/npub19dfd7w8zxfdfywqmqxpt92wq6tx4p0mvfqv6yuyg0cv9d7duj4uskuccks
+Primal Link: https://primal.net/s 
+
+Purchases: [Comming Soon!]
