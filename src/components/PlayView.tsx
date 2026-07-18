@@ -86,6 +86,16 @@ export default function PlayView() {
     }
   };
 
+  /** Loop the entire track. `duration` already includes the post-last-note
+   *  tail, and the session wraps before finish detection, so 0→duration is
+   *  a clean whole-song loop. */
+  const loopAll = () => {
+    const d = sessionRef.current?.duration ?? 0;
+    if (!Number.isFinite(d) || d <= 0) return;
+    applyLoop(0, d);
+    setLoopIn(null);
+  };
+
   // Free-play tempo control.
   const [fpBpm, setFpBpm] = useState(100);
   useEffect(() => {
@@ -295,9 +305,14 @@ export default function PlayView() {
                 ⟳ Loop {fmtTime(loop.start)}–{fmtTime(loop.end)} ✕
               </Button>
             ) : (
-              <Button onClick={markLoop}>
-                {loopIn === null ? '⟳ Loop: set start' : `⟳ Loop from ${fmtTime(loopIn)} — set end`}
-              </Button>
+              <>
+                <Button onClick={markLoop}>
+                  {loopIn === null ? '⟳ Loop: set start' : `⟳ Loop from ${fmtTime(loopIn)} — set end`}
+                </Button>
+                <Button onClick={loopAll} title="Loop the entire track from start to finish">
+                  ⟳ Loop all
+                </Button>
+              </>
             )}
           </>
         )}
