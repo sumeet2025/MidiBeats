@@ -46,6 +46,10 @@ const BG = 0x0b0e14;
 const LANE_A = 0x11151f;
 const LANE_B = 0x0d1119;
 const HIT_COLOR = 0xe8f6ff;
+/** Max width (px) of a single lane in vertical mode. On wide screens the lane
+ *  block is capped at MAX_LANE_SPAN × laneCount and centered horizontally,
+ *  instead of stretching across the full canvas. Tweak to taste. */
+const MAX_LANE_SPAN = 100;
 
 const hexNum = (hex: string) => parseInt(hex.slice(1), 16);
 
@@ -220,9 +224,12 @@ export default function DrumVisualizer({
         const pps = PPS_BASE * scrollSpeed;
 
         // geometry
-        const padSize = vertical ? Math.min(84, (w / lanes.length) * 0.82) : 64;
+        // Vertical: cap each lane's width and center the lane block, so on wide
+        // screens the columns stay close together instead of spreading out.
+        const laneSpan = vertical ? Math.min(MAX_LANE_SPAN, w / lanes.length) : (h - 20) / lanes.length;
+        const laneOffset = vertical ? (w - laneSpan * lanes.length) / 2 : 0;
+        const padSize = vertical ? Math.min(84, laneSpan * 0.82) : 64;
         const hitPos = vertical ? h - padSize - 34 : 150;
-        const laneSpan = vertical ? w / lanes.length : (h - 20) / lanes.length;
 
         if (w !== lastW || h !== lastH) {
           lastW = w;
@@ -230,8 +237,11 @@ export default function DrumVisualizer({
           laneBgs.forEach((bg, i) => {
             bg.clear();
             if (vertical) {
-              bg.rect(i * laneSpan, 0, laneSpan, h).fill(i % 2 ? LANE_A : LANE_B);
-              bg.rect(i * laneSpan, 0, 1, h).fill(0x1c2330);
+              const x = laneOffset + i * laneSpan;
+              bg.rect(x, 0, laneSpan, h).fill(i % 2 ? LANE_A : LANE_B);
+              bg.rect(x, 0, 1, h).fill(0x1c2330);
+              // close off the right edge of the last lane
+              if (i === lanes.length - 1) bg.rect(x + laneSpan - 1, 0, 1, h).fill(0x1c2330);
             } else {
               bg.rect(0, 10 + i * laneSpan, w, laneSpan).fill(i % 2 ? LANE_A : LANE_B);
               bg.rect(0, 10 + i * laneSpan, w, 1).fill(0x1c2330);
@@ -250,7 +260,8 @@ export default function DrumVisualizer({
         const behindSec = (vertical ? h - hitPos : hitPos) / pps + 0.4;
 
         // position helper: signed distance from hit line in px
-        const laneCenter = (li: number) => (vertical ? li * laneSpan + laneSpan / 2 : 10 + li * laneSpan + laneSpan / 2);
+        const laneCenter = (li: number) =>
+          vertical ? laneOffset + li * laneSpan + laneSpan / 2 : 10 + li * laneSpan + laneSpan / 2;
 
         // ── loop region shading ──
         loopLayer.clear();
@@ -261,7 +272,9 @@ export default function DrumVisualizer({
           if (vertical) {
             const y1 = hitPos - d2;
             const y2 = hitPos - d1;
-            loopLayer.rect(0, Math.max(0, y1), w, Math.min(h, y2) - Math.max(0, y1)).fill({ color: 0x35d0e8, alpha: 0.05 });
+            loopLayer
+              .rect(laneOffset, Math.max(0, y1), laneSpan * lanes.length, Math.min(h, y2) - Math.max(0, y1))
+              .fill({ color: 0x35d0e8, alpha: 0.05 });
           } else {
             const x1 = hitPos + d1;
             const x2 = hitPos + d2;
@@ -284,7 +297,7 @@ export default function DrumVisualizer({
             const alpha = isBar ? 0.16 : 0.06;
             if (vertical) {
               const y = hitPos - dist;
-              if (y > -2 && y < h) gridG.rect(0, y, w, isBar ? 2 : 1).fill({ color: 0x8aa0b8, alpha });
+              if (y > -2 && y < h) gridG.rect(laneOffset, y, laneSpan * lanes.length, isBar ? 2 : 1).fill({ color: 0x8aa0b8, alpha });
             } else {
               const x = hitPos + dist;
               if (x > -2 && x < w) gridG.rect(x, 0, isBar ? 2 : 1, h).fill({ color: 0x8aa0b8, alpha });
@@ -381,8 +394,9 @@ export default function DrumVisualizer({
         const beatPhase = ((now % beatDur) + beatDur) % beatDur; // safe for negative count-in time
         const pulse = 0.55 + 0.45 * Math.max(0, Math.sin((beatPhase / beatDur) * Math.PI));
         if (vertical) {
-          hitLayer.rect(0, hitPos - 14, w, 28).fill({ color: HIT_COLOR, alpha: 0.035 });
-          hitLayer.rect(0, hitPos - 1.5, w, 3).fill({ color: HIT_COLOR, alpha: 0.28 + 0.2 * pulse });
+          const bw = laneSpan * lanes.length;
+          hitLayer.rect(laneOffset, hitPos - 14, bw, 28).fill({ color: HIT_COLOR, alpha: 0.035 });
+          hitLayer.rect(laneOffset, hitPos - 1.5, bw, 3).fill({ color: HIT_COLOR, alpha: 0.28 + 0.2 * pulse });
         } else {
           hitLayer.rect(hitPos - 14, 0, 28, h).fill({ color: HIT_COLOR, alpha: 0.035 });
           hitLayer.rect(hitPos - 1.5, 0, 3, h).fill({ color: HIT_COLOR, alpha: 0.28 + 0.2 * pulse });
