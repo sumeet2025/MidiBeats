@@ -24,7 +24,7 @@ import { useEffect, useRef } from 'react';
 import { Application, Container, Graphics, Text, TextStyle } from 'pixi.js';
 import type { LessonSession } from '../core/LessonSession';
 import { getEffectivePads, KEYBOARD_TO_PAD } from '../core/gmDrumMap';
-import type { LayoutMode, ResolvedEvent } from '../core/types';
+import type { Judgment, LayoutMode, ResolvedEvent } from '../core/types';
 import { midiService } from '../services/MidiService';
 
 interface Props {
@@ -49,12 +49,23 @@ const LANE_A = 0x11151f;
 const LANE_B = 0x0d1119;
 const HIT_COLOR = 0xe8f6ff;
 
+/** Judgment → FX color, matched to the HUD popup palette in PlayView. */
+const J_COLORS: Record<Judgment, number> = {
+  PERFECT: 0x7ce7ff, // cyan
+  GOOD: 0x34d399, // green
+  EARLY: 0xfbbf24, // amber
+  LATE: 0xf59e0b, // deep amber
+  MISS: 0xf87171, // red
+};
+
 const hexNum = (hex: string) => parseInt(hex.slice(1), 16);
 
 interface Particle {
   g: Graphics;
   vx: number;
   vy: number;
+  /** Per-particle gravity (px/frame²); 0 = floats. */
+  grav: number;
   life: number;
   maxLife: number;
 }
@@ -194,19 +205,116 @@ export default function DrumVisualizer({
         freeNotes.push(s.g);
       };
 
-      const spawnExplosion = (x: number, y: number, color: number, big: boolean) => {
-        const n = big ? 14 : 8;
+      // ── Hit / miss FX ──────────────────────────────────────────────────────
+      // Each judgment has a distinct signature at the hit line so accuracy is
+      // readable at a glance without the HUD:
+      //   PERFECT — cyan double-ring shockwave + white flash + big spark burst
+      //   GOOD    — green ring + modest burst
+      //   EARLY   — amber burst + chevron drifting toward the incoming notes
+      //   LATE    — deep-amber burst + chevron drifting past the line
+      //   MISS    — red 'thud' bar on the hit line + sinking embers (plus the ✕)
+      interface Ring { g: Graphics; life: number; maxLife: number; maxR: number; lw: number; color: number }
+      const rings: Ring[] = [];
+      const freeRings: Graphics[] = [];
+
+      const spawnRing = (x: number, y: number, color: number, maxR: number, lw: number, maxLife: number) => {
+        const g = freeRings.pop() ?? new Graphics();
+        g.position.set(x, y);
+        g.alpha = 1;
+        fxLayer.addChild(g);
+        rings.push({ g, life: 0, maxLife, maxR, lw, color });
+      };
+
+      const spawnParticle = (
+        x: number, y: number, r: number, color: number,
+        vx: number, vy: number, grav: number, maxLife: number,
+        draw?: (g: Graphics) => void,
+      ) => {
+        const g = freeParticles.pop() ?? new Graphics();
+        g.clear();
+        g.rotation = 0;
+        if (draw) draw(g);
+        else g.circle(0, 0, r).fill(color);
+        g.position.set(x, y);
+        g.alpha = 1;
+        fxLayer.addChild(g);
+        particles.push({ g, vx, vy, grav, life: 0, maxLife });
+      };
+
+      /** Radial particle burst; (bx, by) adds a directional drift to every particle. */
+      const burst = (x: number, y: number, color: number, n: number, speed: number, bx = 0, by = 0, sparkChance = 0.3) => {
         for (let i = 0; i < n; i++) {
-          const g = freeParticles.pop() ?? new Graphics();
-          g.clear();
-          const r = 1.5 + Math.random() * 3;
-          g.circle(0, 0, r).fill(Math.random() < 0.3 ? 0xffffff : color);
-          g.position.set(x, y);
-          g.alpha = 1;
-          fxLayer.addChild(g);
           const a = Math.random() * Math.PI * 2;
-          const sp = (big ? 3.5 : 2.2) * (0.5 + Math.random());
-          particles.push({ g, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, maxLife: 26 + Math.random() * 14 });
+          const sp = speed * (0.5 + Math.random());
+          spawnParticle(
+            x, y, 1.5 + Math.random() * 3,
+            Math.random() < sparkChance ? 0xffffff : color,
+            Math.cos(a) * sp + bx, Math.sin(a) * sp + by,
+            0.06, 26 + Math.random() * 14,
+          );
+        }
+      };
+
+      /** Small '^' arrow that drifts along (dx, dy) — the direction the timing was off. */
+      const chevron = (x: number, y: number, color: number, dx: number, dy: number) => {
+        spawnParticle(x, y, 0, color, dx * 1.7, dy * 1.7, 0, 32, (g) => {
+          g.moveTo(-7, 5).lineTo(0, -5).lineTo(7, 5).stroke({ width: 3, color, alpha: 0.95 });
+          g.rotation = Math.atan2(dy, dx) + Math.PI / 2;
+        });
+      };
+
+      /**
+       * Hit FX at (x, y). (ux, uy) is the unit vector pointing from the hit
+       * line toward the incoming notes — (0, −1) in vertical, (1, 0) in
+       * horizontal — used to aim EARLY/LATE cues.
+       */
+      const spawnHitFx = (x: number, y: number, judgment: Judgment | undefined, span: number, ux: number, uy: number) => {
+        switch (judgment) {
+          case 'PERFECT': {
+            const c = J_COLORS.PERFECT;
+            spawnRing(x, y, c, span * 0.46, 3.5, 24);
+            spawnRing(x, y, 0xffffff, span * 0.28, 2, 16);
+            spawnParticle(x, y, 9, 0xffffff, 0, 0, 0, 7); // instant flash
+            burst(x, y, c, 18, 3.8, 0, 0, 0.45);
+            break;
+          }
+          case 'GOOD': {
+            const c = J_COLORS.GOOD;
+            spawnRing(x, y, c, span * 0.3, 2.5, 20);
+            burst(x, y, c, 10, 2.6);
+            break;
+          }
+          case 'EARLY':
+          case 'LATE': {
+            const early = judgment === 'EARLY';
+            const c = early ? J_COLORS.EARLY : J_COLORS.LATE;
+            // EARLY: note hadn't reached the line yet → cue points where it
+            // came from. LATE: note had passed → cue points the other way.
+            const dx = early ? ux : -ux;
+            const dy = early ? uy : -uy;
+            burst(x, y, c, 8, 2.2, dx * 1.4, dy * 1.4, 0.15);
+            chevron(x + dx * 12, y + dy * 12, c, dx, dy);
+            break;
+          }
+          default:
+            burst(x, y, 0xffffff, 8, 2.2);
+        }
+      };
+
+      /** Miss FX: dull red bar flash across the lane on the hit line + sinking embers. */
+      const spawnMissFx = (x: number, y: number, span: number, verticalMode: boolean) => {
+        const c = J_COLORS.MISS;
+        const bw = verticalMode ? span * 0.8 : 5;
+        const bh = verticalMode ? 5 : span * 0.8;
+        spawnParticle(x, y, 0, c, 0, 0, 0, 12, (g) => {
+          g.roundRect(-bw / 2, -bh / 2, bw, bh, 2).fill({ color: c, alpha: 0.55 });
+        });
+        for (let i = 0; i < 5; i++) {
+          spawnParticle(
+            x + (Math.random() - 0.5) * span * 0.4, y, 1 + Math.random() * 2, c,
+            (Math.random() - 0.5) * 0.8, 0.4 + Math.random() * 0.6,
+            0.03, 30 + Math.random() * 12,
+          );
         }
       };
 
@@ -364,12 +472,18 @@ export default function DrumVisualizer({
             }
           }
 
-          if (e.state === 'hit' && !exploded.has(e.idx)) {
+          if ((e.state === 'hit' || e.state === 'missed') && !exploded.has(e.idx)) {
             exploded.add(e.idx);
-            const pad = VISUAL_PADS[li];
             const x = vertical ? laneCenter(li) : hitPos;
             const y = vertical ? hitPos : laneCenter(li);
-            spawnExplosion(x, y, hexNum(pad.color), e.judgment === 'PERFECT');
+            if (e.state === 'hit') {
+              // Unit vector from the hit line toward incoming notes.
+              const ux = vertical ? 0 : 1;
+              const uy = vertical ? -1 : 0;
+              spawnHitFx(x, y, e.judgment, laneSpan, ux, uy);
+            } else {
+              spawnMissFx(x, y, laneSpan, vertical);
+            }
           }
 
           const dist = (e.time - now) * pps;
@@ -407,13 +521,33 @@ export default function DrumVisualizer({
           p.life++;
           p.g.x += p.vx;
           p.g.y += p.vy;
-          p.vy += 0.06;
+          p.vy += p.grav;
           p.vx *= 0.97;
           p.g.alpha = 1 - p.life / p.maxLife;
           if (p.life >= p.maxLife) {
             fxLayer.removeChild(p.g);
             freeParticles.push(p.g);
             particles.splice(i, 1);
+          }
+        }
+
+        // ── expanding shockwave rings ──
+        for (let i = rings.length - 1; i >= 0; i--) {
+          const r = rings[i];
+          r.life++;
+          const t = r.life / r.maxLife;
+          const ease = 1 - (1 - t) * (1 - t); // ease-out
+          r.g.clear();
+          r.g.circle(0, 0, r.maxR * ease).stroke({
+            width: Math.max(0.5, r.lw * (1 - t)),
+            color: r.color,
+            alpha: 1 - t,
+          });
+          if (r.life >= r.maxLife) {
+            r.g.clear();
+            fxLayer.removeChild(r.g);
+            freeRings.push(r.g);
+            rings.splice(i, 1);
           }
         }
 
