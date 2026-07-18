@@ -32,6 +32,10 @@ interface Props {
   sessionVersion: number;
   layout: LayoutMode;
   scrollSpeed: number; // multiplier
+  /** Multiplier on note size (1 = default). */
+  noteSize: number;
+  /** 'pill' (thin rounded bar) or 'box' (tall rounded rectangle). */
+  noteShape: 'pill' | 'box';
   showLabels: boolean;
   keyboardHints: boolean;
   /** Per-pad color overrides from Settings. Scene rebuilds when this ref changes. */
@@ -58,6 +62,8 @@ export default function DrumVisualizer({
   sessionVersion,
   layout,
   scrollSpeed,
+  noteSize,
+  noteShape,
   showLabels,
   keyboardHints,
   padColors,
@@ -322,16 +328,20 @@ export default function DrumVisualizer({
             g.alpha = 1;
             const size = 0.55 + e.velocity * 0.45; // velocity → size & opacity
             if (e.state === 'pending') {
+              // 'box' = bigger, chunkier notes that are easier for kids to see.
+              const boxy = noteShape === 'box';
               if (vertical) {
-                const nw = laneSpan * 0.62 * size;
-                const nh = 13 + e.velocity * 9;
-                g.roundRect(-nw / 2, -nh / 2, nw, nh, nh / 2).fill({ color, alpha: 0.35 + e.velocity * 0.5 });
-                g.roundRect(-nw / 2, -nh / 2, nw, nh, nh / 2).stroke({ width: 1.5, color, alpha: 0.9 });
+                const nw = Math.min(laneSpan * 0.92, laneSpan * (boxy ? 0.8 : 0.62) * size * noteSize);
+                const nh = ((boxy ? 30 : 13) + e.velocity * 9) * noteSize;
+                const r = boxy ? Math.min(8, nh / 3) : nh / 2;
+                g.roundRect(-nw / 2, -nh / 2, nw, nh, r).fill({ color, alpha: 0.35 + e.velocity * 0.5 });
+                g.roundRect(-nw / 2, -nh / 2, nw, nh, r).stroke({ width: boxy ? 2 : 1.5, color, alpha: 0.9 });
               } else {
-                const nh = laneSpan * 0.55 * size;
-                const nw = 13 + e.velocity * 9;
-                g.roundRect(-nw / 2, -nh / 2, nw, nh, nw / 2).fill({ color, alpha: 0.35 + e.velocity * 0.5 });
-                g.roundRect(-nw / 2, -nh / 2, nw, nh, nw / 2).stroke({ width: 1.5, color, alpha: 0.9 });
+                const nh = Math.min(laneSpan * 0.92, laneSpan * (boxy ? 0.75 : 0.55) * size * noteSize);
+                const nw = ((boxy ? 30 : 13) + e.velocity * 9) * noteSize;
+                const r = boxy ? Math.min(8, nw / 3) : nw / 2;
+                g.roundRect(-nw / 2, -nh / 2, nw, nh, r).fill({ color, alpha: 0.35 + e.velocity * 0.5 });
+                g.roundRect(-nw / 2, -nh / 2, nw, nh, r).stroke({ width: boxy ? 2 : 1.5, color, alpha: 0.9 });
               }
             } else if (e.state === 'missed') {
               const r = 9;
@@ -442,7 +452,7 @@ export default function DrumVisualizer({
       }
     };
     // Rebuild the whole scene on layout/lesson/speed/color changes — these are rare.
-  }, [layout, scrollSpeed, showLabels, keyboardHints, sessionVersion, sessionRef, padColors]);
+  }, [layout, scrollSpeed, noteSize, noteShape, showLabels, keyboardHints, sessionVersion, sessionRef, padColors]);
 
   return <div ref={hostRef} className="absolute inset-0" />;
 }

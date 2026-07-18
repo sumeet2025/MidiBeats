@@ -187,6 +187,8 @@ export default function PlayView() {
           sessionVersion={sessionVersion}
           layout={settings.layout}
           scrollSpeed={settings.scrollSpeed}
+          noteSize={settings.noteSize}
+          noteShape={settings.noteShape}
           showLabels={settings.showNoteLabels}
           keyboardHints={settings.keyboardFallback}
           padColors={settings.padColors}
