@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 /**
- * DrumLearning — Vite config.
+ * MidiBeats — Vite config.
  *
  * - React + Tailwind v4 (via plugin, no PostCSS config needed)
  * - PWA: installable app, offline shell. Lessons/mappings live in
@@ -20,8 +20,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'DrumLearning',
-        short_name: 'DrumLearning',
+        name: 'MidiBeats',
+        short_name: 'MidiBeats',
         description:
           'Learn real electronic drums with any USB MIDI kit. Scrolling lessons, MIDI Learn mapping, instant .mid import.',
         theme_color: '#0b0e14',

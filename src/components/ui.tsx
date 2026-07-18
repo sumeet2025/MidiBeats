@@ -2,7 +2,7 @@
  * components/ui.tsx — Tiny in-house component kit (shadcn/ui-flavored).
  *
  * We deliberately hand-roll these instead of pulling the shadcn CLI + Radix:
- * fewer deps, smaller bundle, and every element matches the DrumLearning
+ * fewer deps, smaller bundle, and every element matches the MidiBeats
  * palette exactly. The API mirrors shadcn conventions so swapping later is
  * mechanical.
  */

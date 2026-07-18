@@ -1,8 +1,8 @@
 {
-  "name": "drumlearning",
+  "name": "midibeats",
   "private": true,
   "version": "0.1.0",
-  "description": "DrumLearning — learn real electronic drums with any USB MIDI kit. Melodics-style scrolling lessons, MIDI Learn pad mapping, instant .mid import.",
+  "description": "MidiBeats — learn real electronic drums with any USB MIDI kit. Melodics-style scrolling lessons, MIDI Learn pad mapping, instant .mid import.",
   "type": "module",
   "scripts": {
     "dev": "vite",

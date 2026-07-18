@@ -129,6 +129,30 @@ export default function SettingsPanel() {
           format={(v) => `${v.toFixed(1)}×`}
           onChange={(v) => updateSettings({ noteSize: v })}
         />
+        <div>
+          <div className="mb-1.5 flex items-baseline justify-between text-sm">
+            <span className="text-ink-dim">Lane width (falling layout, px per column)</span>
+            <input
+              type="number"
+              min={60} max={400} step={10}
+              value={settings.laneWidth}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                if (Number.isFinite(v)) updateSettings({ laneWidth: Math.min(400, Math.max(60, Math.round(v))) });
+              }}
+              className="w-20 rounded border border-line bg-panel-2 px-2 py-0.5 text-right font-mono text-xs text-ink outline-none focus:border-accent"
+              aria-label="Lane width in pixels"
+            />
+          </div>
+          <input
+            type="range"
+            className="w-full"
+            min={60} max={400} step={10}
+            value={settings.laneWidth}
+            onChange={(e) => updateSettings({ laneWidth: Number(e.target.value) })}
+            aria-label="Lane width"
+          />
+        </div>
         <div className="flex items-center justify-between text-sm">
           <span className="text-ink-dim">Note shape</span>
           <Select
