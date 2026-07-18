@@ -132,6 +132,12 @@ export interface Settings {
   noteSize: number;
   /** Visual shape of falling notes. */
   noteShape: 'pill' | 'box';
+  /**
+   * Max width (px) of a single lane in the vertical (falling) layout. On wide
+   * screens the lane block is capped at laneWidth × laneCount and centered,
+   * instead of stretching across the full canvas.
+   */
+  laneWidth: number;
   layout: LayoutMode;
   masterVolume: number;
   metronomeVolume: number;
@@ -154,6 +160,7 @@ export const DEFAULT_SETTINGS: Settings = {
   scrollSpeed: 1,
   noteSize: 1,
   noteShape: 'pill',
+  laneWidth: 140,
   layout: 'vertical',
   masterVolume: 0.9,
   metronomeVolume: 0.7,

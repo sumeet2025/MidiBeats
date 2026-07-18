@@ -34,7 +34,7 @@ export default function TopBar() {
           <line x1="22" y1="4" x2="28" y2="10" stroke="#e7ecf5" strokeWidth="2.5" strokeLinecap="round" />
         </svg>
         <span className="font-display text-[17px] font-bold tracking-tight">
-          Drum<span className="text-accent">Learning</span>
+          Midi<span className="text-accent">Beats</span>
         </span>
       </button>
 

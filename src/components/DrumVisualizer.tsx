@@ -36,6 +36,8 @@ interface Props {
   noteSize: number;
   /** 'pill' (thin rounded bar) or 'box' (tall rounded rectangle). */
   noteShape: 'pill' | 'box';
+  /** Max width (px) of one lane in vertical mode; lane block is centered. */
+  laneWidth: number;
   showLabels: boolean;
   keyboardHints: boolean;
   /** Per-pad color overrides from Settings. Scene rebuilds when this ref changes. */
@@ -46,10 +48,6 @@ const BG = 0x0b0e14;
 const LANE_A = 0x11151f;
 const LANE_B = 0x0d1119;
 const HIT_COLOR = 0xe8f6ff;
-/** Max width (px) of a single lane in vertical mode. On wide screens the lane
- *  block is capped at MAX_LANE_SPAN × laneCount and centered horizontally,
- *  instead of stretching across the full canvas. Tweak to taste. */
-const MAX_LANE_SPAN = 100;
 
 const hexNum = (hex: string) => parseInt(hex.slice(1), 16);
 
@@ -68,6 +66,7 @@ export default function DrumVisualizer({
   scrollSpeed,
   noteSize,
   noteShape,
+  laneWidth,
   showLabels,
   keyboardHints,
   padColors,
@@ -226,7 +225,7 @@ export default function DrumVisualizer({
         // geometry
         // Vertical: cap each lane's width and center the lane block, so on wide
         // screens the columns stay close together instead of spreading out.
-        const laneSpan = vertical ? Math.min(MAX_LANE_SPAN, w / lanes.length) : (h - 20) / lanes.length;
+        const laneSpan = vertical ? Math.min(laneWidth, w / lanes.length) : (h - 20) / lanes.length;
         const laneOffset = vertical ? (w - laneSpan * lanes.length) / 2 : 0;
         const padSize = vertical ? Math.min(84, laneSpan * 0.82) : 64;
         const hitPos = vertical ? h - padSize - 34 : 150;
@@ -466,7 +465,7 @@ export default function DrumVisualizer({
       }
     };
     // Rebuild the whole scene on layout/lesson/speed/color changes — these are rare.
-  }, [layout, scrollSpeed, noteSize, noteShape, showLabels, keyboardHints, sessionVersion, sessionRef, padColors]);
+  }, [layout, scrollSpeed, noteSize, noteShape, laneWidth, showLabels, keyboardHints, sessionVersion, sessionRef, padColors]);
 
   return <div ref={hostRef} className="absolute inset-0" />;
 }

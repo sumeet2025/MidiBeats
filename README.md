@@ -1,5 +1,4 @@
-<<<<<<< HEAD
-# DrumLearning 🥁
+# MidiBeats 🥁
 
 Ultra-low-latency web app (installable PWA) for learning electronic drums with **any USB MIDI kit** — scrolling-note lessons, MIDI Learn pad mapping, precise timing feedback, and instant practice of any `.mid` file from the internet.
 
@@ -75,6 +74,3 @@ Multiplier = `min(4, 1 + weightedCombo/25)`. Stray hits (no note in range) are c
 * **Cloud sync / shared lessons:** lessons already serialize to a stable JSON shape (`source: 'imported-json'` is a supported import format).
 * **Audio import + beat detection:** slot a detector in front of the same `Lesson` interface; the whole engine downstream is format-agnostic.
 
-# MidiBeats
-Learn to play midi drum
-00f118fdb30576755bff13743ae0e1bfed85f01c

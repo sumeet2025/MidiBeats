@@ -33,6 +33,20 @@ function fmtTime(sec: number) {
   return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 }
 
+/** Small − / + stepper button used beside the speed & tempo sliders. */
+function StepBtn({ dir, onClick, title }: { dir: '-' | '+'; onClick: () => void; title: string }) {
+  return (
+    <button
+      className="h-6 w-6 shrink-0 cursor-pointer rounded border border-line bg-panel-2 font-mono text-sm leading-none text-ink-dim hover:border-accent hover:text-accent"
+      onClick={onClick}
+      title={title}
+      aria-label={title}
+    >
+      {dir === '-' ? '−' : '+'}
+    </button>
+  );
+}
+
 export default function PlayView() {
   const getLesson = useAppStore((s) => s.getLesson);
   const currentLessonId = useAppStore((s) => s.currentLessonId);
@@ -189,6 +203,7 @@ export default function PlayView() {
           scrollSpeed={settings.scrollSpeed}
           noteSize={settings.noteSize}
           noteShape={settings.noteShape}
+          laneWidth={settings.laneWidth}
           showLabels={settings.showNoteLabels}
           keyboardHints={settings.keyboardFallback}
           padColors={settings.padColors}
@@ -233,11 +248,13 @@ export default function PlayView() {
         {freePlay ? (
           <label className="flex items-center gap-2 text-sm text-ink-dim">
             Tempo
+            <StepBtn dir="-" title="Slower (−5 BPM)" onClick={() => setFpBpm((b) => Math.max(40, b - 5))} />
             <input
               type="range" min={40} max={240} value={fpBpm}
               onChange={(e) => setFpBpm(Number(e.target.value))}
               className="w-40"
             />
+            <StepBtn dir="+" title="Faster (+5 BPM)" onClick={() => setFpBpm((b) => Math.min(240, b + 5))} />
             <span className="w-16 font-mono text-xs text-ink">{fpBpm} BPM</span>
           </label>
         ) : (
@@ -245,11 +262,21 @@ export default function PlayView() {
             {/* Speed */}
             <label className="flex items-center gap-2 text-sm text-ink-dim">
               Speed
+              <StepBtn
+                dir="-"
+                title={`Slower (−${RATE_STEP * 100}%)`}
+                onClick={() => changeRate(Math.max(RATE_MIN, Math.round((rate - RATE_STEP) * 100) / 100))}
+              />
               <input
                 type="range" min={RATE_MIN} max={RATE_MAX} step={RATE_STEP}
                 value={rate}
                 onChange={(e) => changeRate(Number(e.target.value))}
                 className="w-32"
+              />
+              <StepBtn
+                dir="+"
+                title={`Faster (+${RATE_STEP * 100}%)`}
+                onClick={() => changeRate(Math.min(RATE_MAX, Math.round((rate + RATE_STEP) * 100) / 100))}
               />
               <button
                 className="w-12 rounded font-mono text-xs text-ink hover:text-accent cursor-pointer"
