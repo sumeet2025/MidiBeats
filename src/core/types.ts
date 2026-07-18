@@ -126,8 +126,12 @@ export type LayoutMode = 'vertical' | 'horizontal';
 
 export interface Settings {
   windows: TimingWindows;
-  /** Multiplier on scroll speed; 1 = default. */
+  /** Multiplier on scroll speed; 1 = default. Lower = notes closer together. */
   scrollSpeed: number;
+  /** Multiplier on falling-note size; 1 = default. */
+  noteSize: number;
+  /** Visual shape of falling notes. */
+  noteShape: 'pill' | 'box';
   layout: LayoutMode;
   masterVolume: number;
   metronomeVolume: number;
@@ -148,6 +152,8 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   windows: DEFAULT_WINDOWS,
   scrollSpeed: 1,
+  noteSize: 1,
+  noteShape: 'pill',
   layout: 'vertical',
   masterVolume: 0.9,
   metronomeVolume: 0.7,

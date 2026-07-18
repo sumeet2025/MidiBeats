@@ -116,12 +116,31 @@ export default function SettingsPanel() {
       <SectionTitle>Visuals</SectionTitle>
       <div className="space-y-4">
         <Slider
-          label="Scroll speed"
-          min={0.5} max={2} step={0.1}
+          label="Scroll speed (lower = notes closer together)"
+          min={0.2} max={2} step={0.05}
           value={settings.scrollSpeed}
-          format={(v) => `${v.toFixed(1)}×`}
+          format={(v) => `${v.toFixed(2)}×`}
           onChange={(v) => updateSettings({ scrollSpeed: v })}
         />
+        <Slider
+          label="Note size"
+          min={0.5} max={3} step={0.1}
+          value={settings.noteSize}
+          format={(v) => `${v.toFixed(1)}×`}
+          onChange={(v) => updateSettings({ noteSize: v })}
+        />
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-ink-dim">Note shape</span>
+          <Select
+            ariaLabel="Note shape"
+            value={settings.noteShape}
+            onChange={(v) => updateSettings({ noteShape: v as 'pill' | 'box' })}
+            options={[
+              { value: 'pill', label: 'Pill (thin)' },
+              { value: 'box', label: 'Box (big, kid-friendly)' },
+            ]}
+          />
+        </div>
         <div className="flex items-center justify-between text-sm">
           <span className="text-ink-dim">Layout</span>
           <Select

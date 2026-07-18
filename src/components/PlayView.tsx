@@ -23,7 +23,10 @@ const JUDGMENT_STYLE: Record<string, string> = {
   MISS: 'text-bad',
 };
 
-const RATES = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+// Manual tempo control: continuous 10%–200% in 5% steps (kids-friendly slow-down).
+const RATE_MIN = 0.1;
+const RATE_MAX = 2;
+const RATE_STEP = 0.05;
 
 function fmtTime(sec: number) {
   const s = Math.max(0, sec);
@@ -184,6 +187,8 @@ export default function PlayView() {
           sessionVersion={sessionVersion}
           layout={settings.layout}
           scrollSpeed={settings.scrollSpeed}
+          noteSize={settings.noteSize}
+          noteShape={settings.noteShape}
           showLabels={settings.showNoteLabels}
           keyboardHints={settings.keyboardFallback}
           padColors={settings.padColors}
@@ -241,9 +246,9 @@ export default function PlayView() {
             <label className="flex items-center gap-2 text-sm text-ink-dim">
               Speed
               <input
-                type="range" min={0} max={RATES.length - 1} step={1}
-                value={RATES.indexOf(RATES.reduce((a, b) => (Math.abs(b - rate) < Math.abs(a - rate) ? b : a)))}
-                onChange={(e) => changeRate(RATES[Number(e.target.value)])}
+                type="range" min={RATE_MIN} max={RATE_MAX} step={RATE_STEP}
+                value={rate}
+                onChange={(e) => changeRate(Number(e.target.value))}
                 className="w-32"
               />
               <button
