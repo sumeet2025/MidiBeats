@@ -1,20 +1,19 @@
 import { useState } from 'react';
 
 /**
- * AboutSupport — "About / Donate" panel for MidiBeats.
- *
- * Drop into src/components/ and render it from your Settings screen or a
- * header button:
- *
- *   const [aboutOpen, setAboutOpen] = useState(false);
- *   <button onClick={() => setAboutOpen(true)}>About</button>
- *   <AboutSupport open={aboutOpen} onClose={() => setAboutOpen(false)} />
- *
- * Fill in the two constants below before shipping.
+ * AboutSupport — About panel for MidiBeats, matching the standard About
+ * used in my other apps: Nostr npub, Follow on Primal QR, and Send a Zap QR.
  */
 
-const NOSTR_NPUB = 'npub19dfd7w8zxfdfywqmqxpt92wq6tx4p0mvfqv6yuyg0cv9d7duj4uskuccks'; // ← your Nostr public key
-const LIGHTNING_ADDRESS = 's@primal.net'; // ← your Lightning address (donations)
+const NOSTR_NPUB = 'npub19dfd7w8zxfdfywqmqxpt92wq6tx4p0mvfqv6yuyg0cv9d7duj4uskuccks';
+const PRIMAL_URL = 'https://primal.net/s';
+const LIGHTNING_ADDRESS = 's@primal.net';
+const GITHUB_URL = 'https://github.com/sumeet2025/MidiBeats';
+const X_URL = 'https://x.com/5um33t';
+const X_HANDLE = '@5um33t';
+
+const asset = (file: string) => `${import.meta.env.BASE_URL}${file}`;
+
 function CopyField({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -63,13 +62,15 @@ export default function AboutSupport({
         className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#0b0e14] p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div className="mb-5 flex items-start justify-between">
           <div>
-            <h2 className="font-['Space_Grotesk'] text-xl font-700 font-bold text-white">
+            <h2 className="font-['Space_Grotesk'] text-xl font-bold text-white">
               About MidiBeats
             </h2>
             <p className="mt-1 text-sm text-white/60">
+              Version 0.1.0 · Made by Sumeet
+            </p>
+            <p className="mt-2 text-sm text-white/60">
               Built by one person who wanted a low-latency way to learn real
               drums with any USB MIDI kit — no subscriptions, no cloud, your
               lessons stay on your device.
@@ -84,26 +85,79 @@ export default function AboutSupport({
           </button>
         </div>
 
-        {/* Donate */}
+        <p className="mb-3 text-sm text-white/70">
+          MidiBeats is free and open source. If it helped you practice, please
+          consider sending a zap ⚡ to support development.
+        </p>
+        <p className="mb-4 text-sm">
+          <a
+            href={GITHUB_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sky-300 hover:underline"
+          >
+            Source code on GitHub
+          </a>
+        </p>
+
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-white/40">
-          Enjoying it? Donations keep the project alive ⚡
+          Feedback and feature requests
         </h3>
-        <div className="mb-5 space-y-2">
-          <CopyField label="Lightning address" value={LIGHTNING_ADDRESS} />
+        <p className="mb-5 text-sm text-white/60">
+          Message me on{' '}
+          <a href={PRIMAL_URL} target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline">
+            Nostr
+          </a>{' '}
+          or{' '}
+          <a href={X_URL} target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline">
+            X ({X_HANDLE})
+          </a>
+          .
+        </p>
+
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-white/40">
+          Nostr
+        </h3>
+        <div className="mb-5">
+          <CopyField label="Nostr public key" value={NOSTR_NPUB} />
         </div>
 
-        {/* Contact */}
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-white/40">
-          Feature requests &amp; support
-        </h3>
-        <p className="mb-2 text-sm text-white/60">
-          Message me on Nostr — feature ideas, bug reports, or just to say the
-          hi-hat timing feels off:
-        </p>
-        <CopyField label="Nostr" value={NOSTR_NPUB} />
+        <div className="mb-5 grid grid-cols-2 gap-4">
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-3">
+            <img
+              src={asset('qr-primal.svg')}
+              alt="QR code to follow on Primal"
+              className="h-36 w-36 rounded-md bg-white p-1"
+            />
+            <div className="text-sm font-semibold text-white">Follow on Primal</div>
+            <a
+              href={PRIMAL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs text-sky-300 hover:underline"
+            >
+              primal.net/s
+            </a>
+          </div>
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-3">
+            <img
+              src={asset('qr-zap.svg')}
+              alt="QR code to send a Lightning zap"
+              className="h-36 w-36 rounded-md bg-white p-1"
+            />
+            <div className="text-sm font-semibold text-white">⚡ Send a Zap</div>
+            <button
+              onClick={() => navigator.clipboard.writeText(LIGHTNING_ADDRESS).catch(() => {})}
+              className="text-xs text-sky-300 hover:underline"
+              title="Copy Lightning address"
+            >
+              {LIGHTNING_ADDRESS}
+            </button>
+          </div>
+        </div>
 
-        <p className="mt-5 text-center text-[11px] text-white/30">
-          MidiBeats is open source under the MIT License · see LICENSE for terms
+        <p className="text-center text-[11px] text-white/30">
+          Open source under the MIT License.
         </p>
       </div>
     </div>

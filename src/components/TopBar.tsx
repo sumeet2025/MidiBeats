@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { midiService } from '../services/MidiService';
 import { useAppStore } from '../store/useAppStore';
 import { Button } from './ui';
+import AboutSupport from './AboutSupport';
 
 function useMidiStatus() {
   const [, bump] = useState(0);
@@ -20,6 +21,7 @@ export default function TopBar() {
   const openSettings = useAppStore((s) => s.openSettings);
   const openMidiPanel = useAppStore((s) => s.openMidiPanel);
   const { selected, error } = useMidiStatus();
+  const [aboutOpen, setAboutOpen] = useState(false);
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-panel/70 px-4 backdrop-blur">
@@ -63,9 +65,13 @@ export default function TopBar() {
       <Button variant="outline" onClick={() => openMidiPanel(true)}>
         🎛 MIDI Setup
       </Button>
+      <Button variant="ghost" onClick={() => setAboutOpen(true)} aria-label="About">
+        About
+      </Button>
       <Button variant="ghost" onClick={() => openSettings(true)} aria-label="Settings">
         ⚙︎
       </Button>
+      <AboutSupport open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </header>
   );
 }
