@@ -148,7 +148,7 @@ export default function AboutSupport({
         <CopyField label="Nostr" value={NOSTR_NPUB} />
 
         <p className="mt-5 text-center text-[11px] text-white/30">
-          MidiBeats is commercial software · see LICENSE for terms
+          MidiBeats is open source under the MIT License · see LICENSE for terms
         </p>
       </div>
     </div>
