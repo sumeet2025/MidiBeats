@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 /**
- * AboutSupport — "About / Buy / Donate" panel for MidiBeats.
+ * AboutSupport — "About / Donate" panel for MidiBeats.
  *
  * Drop into src/components/ and render it from your Settings screen or a
  * header button:
@@ -10,28 +10,11 @@ import { useState } from 'react';
  *   <button onClick={() => setAboutOpen(true)}>About</button>
  *   <AboutSupport open={aboutOpen} onClose={() => setAboutOpen(false)} />
  *
- * Fill in the three constants below before shipping.
+ * Fill in the two constants below before shipping.
  */
 
 const NOSTR_NPUB = 'npub19dfd7w8zxfdfywqmqxpt92wq6tx4p0mvfqv6yuyg0cv9d7duj4uskuccks'; // ← your Nostr public key
 const LIGHTNING_ADDRESS = 's@primal.net'; // ← your Lightning address (donations)
-const BUY_URL = 'https://your-store-link';   // ← Gumroad / BTCPay / Lemon Squeezy link
-
-const TIERS = [
-  {
-    name: 'Perpetual',
-    price: '$20',
-    blurb: 'Own the current version forever. One-time payment, no subscription.',
-    highlight: false,
-  },
-  {
-    name: 'Lifetime',
-    price: '$200',
-    blurb: 'Current version plus every future update, forever. One-time payment.',
-    highlight: true,
-  },
-] as const;
-
 function CopyField({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -99,34 +82,6 @@ export default function AboutSupport({
           >
             ✕
           </button>
-        </div>
-
-        {/* Buy tiers */}
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-white/40">
-          Buy a license
-        </h3>
-        <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {TIERS.map((t) => (
-            <a
-              key={t.name}
-              href={BUY_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`block rounded-xl border p-4 transition hover:-translate-y-0.5 ${
-                t.highlight
-                  ? 'border-emerald-400/40 bg-emerald-400/10 hover:bg-emerald-400/15'
-                  : 'border-white/10 bg-white/5 hover:bg-white/10'
-              }`}
-            >
-              <div className="flex items-baseline justify-between">
-                <span className="font-semibold text-white">{t.name}</span>
-                <span className="font-['Space_Grotesk'] text-lg font-bold text-white">
-                  {t.price}
-                </span>
-              </div>
-              <p className="mt-1 text-xs leading-relaxed text-white/60">{t.blurb}</p>
-            </a>
-          ))}
         </div>
 
         {/* Donate */}
